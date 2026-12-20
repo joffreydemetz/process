@@ -105,10 +105,10 @@ class ProcessTest extends TestCase
     public function testGetTimeClosesTheProcessOnce(): void
     {
         $process = new Process();
-        usleep(2000);
+        self::sleepAtLeast(2000);
 
         $first = $process->getTime();
-        usleep(2000);
+        self::sleepAtLeast(2000);
 
         $this->assertMatchesRegularExpression('/^\d+ ms $/', $first);
         $this->assertSame($first, $process->getTime(), 'the end time is set once');
@@ -119,5 +119,26 @@ class ProcessTest extends TestCase
     {
         $this->assertSame(Process::create(), Process::create());
         $this->assertSame(Process::create(), Process::singleton());
+    }
+
+    // 2.1.0
+
+    public function testASubsectionWithoutASectionIsALogicException(): void
+    {
+        $this->expectException(\LogicException::class);
+
+        (new Process())->startSubsection('A');
+    }
+
+    /**
+     * usleep() can wake early on Windows (the first call of a process often does,
+     * on every PHP version): sleep until the monotonic clock has moved that far.
+     */
+    private static function sleepAtLeast(int $microseconds): void
+    {
+        $until = \hrtime(true) + $microseconds * 1000;
+        do {
+            usleep(1000);
+        } while (\hrtime(true) < $until);
     }
 }

@@ -1,13 +1,14 @@
 {
     "name": "jdz/process",
     "type": "library",
-    "description": "Utility to debug processes calculating execution time",
+    "description": "A stopwatch for PHP runs: times sections and nested subsections",
     "keywords": [
         "JDZ",
         "process",
         "debug",
-        "utilities",
-        "core"
+        "timer",
+        "stopwatch",
+        "profiling"
     ],
     "homepage": "https://jdz.joffreydemetz.com/process",
     "license": "MIT",

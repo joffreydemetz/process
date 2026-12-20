@@ -56,7 +56,7 @@ class ProcessItemTest extends TestCase
     public function testCloseSetsEndTimeAndCalculatesTime(): void
     {
         $item = new ProcessItem('TestItem');
-        usleep(10000); // Sleep for 10ms
+        self::sleepAtLeast(10000); // Sleep for 10ms
 
         $result = $item->close();
 
@@ -70,13 +70,13 @@ class ProcessItemTest extends TestCase
     public function testCloseIsIdempotent(): void
     {
         $item = new ProcessItem('TestItem');
-        usleep(10000);
+        self::sleepAtLeast(10000);
 
         $item->close();
         $firstEndTime = $item->end;
         $firstTime = $item->time;
 
-        usleep(10000);
+        self::sleepAtLeast(10000);
         $item->close();
 
         $this->assertEquals($firstEndTime, $item->end);
@@ -90,7 +90,7 @@ class ProcessItemTest extends TestCase
         $child2 = new ProcessItem('Child2');
 
         $parent->addChild($child1)->addChild($child2);
-        usleep(10000);
+        self::sleepAtLeast(10000);
 
         $parent->close();
 
@@ -102,7 +102,7 @@ class ProcessItemTest extends TestCase
     public function testExportWithNoChildren(): void
     {
         $item = new ProcessItem('TestItem');
-        usleep(10000);
+        self::sleepAtLeast(10000);
         $item->close();
 
         $result = $item->export();
@@ -118,7 +118,7 @@ class ProcessItemTest extends TestCase
         $parent = new ProcessItem('Parent');
         $child = new ProcessItem('Child');
         $parent->addChild($child);
-        usleep(10000);
+        self::sleepAtLeast(10000);
         $parent->close();
 
         $result = $parent->export();
@@ -138,7 +138,7 @@ class ProcessItemTest extends TestCase
 
         $parent->addChild($child);
         $child->addChild($grandchild);
-        usleep(10000);
+        self::sleepAtLeast(10000);
         $parent->close();
 
         $result = $parent->export();
@@ -195,12 +195,12 @@ class ProcessItemTest extends TestCase
     {
         $item = new ProcessItem('TestItem');
         $expectedDelay = 0.05; // 50ms
-        usleep(50000);
+        self::sleepAtLeast(50000);
         $item->close();
 
-        // usleep() never wakes early, but it can overshoot a lot: the Windows timer
-        // tick is ~15.6 ms and a busy machine adds more. Bound the top loosely.
-        $this->assertGreaterThanOrEqual($expectedDelay - 0.02, $item->time);
+        // the sleep can overshoot a lot: the Windows timer tick is ~15.6 ms and a
+        // busy machine adds more. Bound the top loosely.
+        $this->assertGreaterThanOrEqual($expectedDelay, $item->time);
         $this->assertLessThan(0.5, $item->time);
     }
 
@@ -229,5 +229,47 @@ class ProcessItemTest extends TestCase
         $item->time = $time;
 
         $this->assertSame(['Step : ' . $formatted], $item->export());
+    }
+
+    // 2.1.0
+
+    public static function notFinite(): array
+    {
+        return [
+            'NAN' => [\NAN],
+            'INF' => [\INF],
+            '-INF' => [-\INF],
+        ];
+    }
+
+    #[DataProvider('notFinite')]
+    public function testANonFiniteTimeIsZero(float $seconds): void
+    {
+        // PHP 8.5 warns when a NAN or INF float is cast to int
+        $this->assertSame('0ms', ProcessItem::formatSeconds($seconds));
+    }
+
+    public function testAWallClockStepDoesNotChangeTheDuration(): void
+    {
+        $item = new ProcessItem('Step');
+        // the system clock steps back an hour (NTP) while the item runs
+        $item->start += 3600;
+        self::sleepAtLeast(1000);
+        $item->close();
+
+        $this->assertGreaterThan(0, $item->time);
+        $this->assertLessThan(0.5, $item->time);
+    }
+
+    /**
+     * usleep() can wake early on Windows (the first call of a process often does,
+     * on every PHP version): sleep until the monotonic clock has moved that far.
+     */
+    private static function sleepAtLeast(int $microseconds): void
+    {
+        $until = \hrtime(true) + $microseconds * 1000;
+        do {
+            usleep(1000);
+        } while (\hrtime(true) < $until);
     }
 }

@@ -1,7 +1,7 @@
 <?php
 require_once realpath(__DIR__ . '/../vendor/autoload.php');
 
-$process = \JDZ\Utils\Process::create();
+$process = new \JDZ\Utils\Process();
 
 // Start the main process
 $process->startSection("Main Process");
@@ -22,7 +22,7 @@ $process->endSubsection();
 $process->endSection();
 
 // Get the formatted time for the entire process
-echo 'Total execution time ' . $process->getTime() . "\n\n"; // Example output: "3 min 3 s 234 ms"
+echo 'Total execution time ' . $process->getTime() . "\n\n"; // Example output: "3 s 4 ms "
 
 // Export the sections and subsections in a hierarchical format
 echo 'Export :' . "\n";
