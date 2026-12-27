@@ -1,4 +1,5 @@
 <?php
+
 require_once realpath(__DIR__ . '/../vendor/autoload.php');
 
 $process = new \JDZ\Utils\Process();

@@ -117,7 +117,7 @@ class ProcessItem
             $seconds = 0.0;
         }
 
-        $totalMs = (int)round($seconds * 1000);
+        $totalMs = (int) round($seconds * 1000);
         $minutes = intdiv($totalMs, 60000);
         $remainingSeconds = intdiv($totalMs % 60000, 1000);
         $milliseconds = $totalMs % 1000;
