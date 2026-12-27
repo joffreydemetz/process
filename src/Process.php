@@ -1,13 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * @author    Joffrey Demetz <joffrey.demetz@gmail.com>
  * @license   MIT License; <https://opensource.org/licenses/MIT>
  */
 
 namespace JDZ\Utils;
-
-use JDZ\Utils\ProcessItem;
 
 /**
  * A stopwatch: times named sections and nested subsections of a run and lists them.
@@ -19,22 +19,12 @@ use JDZ\Utils\ProcessItem;
  */
 class Process
 {
-    private int $startNs;
+    private readonly int $startNs;
     private ?float $end = null;
     private ?float $time = null;
-    /** @var ProcessItem[] */
+    /** @var list<ProcessItem> */
     private array $sections = [];
     private ?ProcessItem $currentSection = null;
-
-    /**
-     * The shared instance.
-     *
-     * @deprecated since 2.0.0, removed in 3.0.0: use create().
-     */
-    public static function singleton(): self
-    {
-        return self::create();
-    }
 
     /**
      * The shared instance of the PHP process, created on the first call; it cannot
@@ -59,7 +49,7 @@ class Process
     }
 
     /**
-     * The total, formatted ("3 s 4 ms "; see ProcessItem::formatSeconds()). Closes the process.
+     * The total, formatted ("3 s 4 ms"; see ProcessItem::formatSeconds()). Closes the process.
      */
     public function getTime(): string
     {
@@ -69,10 +59,8 @@ class Process
 
     /**
      * Ends the open section (and its subsections), then starts a new one.
-     *
-     * @return $this
      */
-    public function startSection(string $name)
+    public function startSection(string $name): static
     {
         if ($this->currentSection) {
             $this->endSection();
@@ -91,18 +79,17 @@ class Process
      *
      * @param bool  $endPrevious  true: end the current subsection first, so the new one is
      *                            its sibling; false: nest the new one inside it
-     * @return $this
      *
-     * @throws \LogicException  if no section is open (a \LogicException since 2.1.0; still an \Exception)
+     * @throws \LogicException  if no section is open
      */
-    public function startSubsection(string $name, bool $endPrevious = true)
+    public function startSubsection(string $name, bool $endPrevious = true): static
     {
         if (true === $endPrevious && $this->currentSection) {
             $this->endSubsection();
         }
 
         if (!$this->currentSection) {
-            throw new \LogicException("No section has been started.");
+            throw new \LogicException('No section has been started.');
         }
 
         $subsection = new ProcessItem($name);
@@ -114,10 +101,8 @@ class Process
 
     /**
      * Ends the current subsection and goes back to its parent; does nothing on a section.
-     *
-     * @return $this
      */
-    public function endSubsection()
+    public function endSubsection(): static
     {
         if ($this->currentSection && $this->currentSection->parent) {
             $this->currentSection->close();
@@ -129,10 +114,8 @@ class Process
 
     /**
      * Ends the current section and every open subsection of it.
-     *
-     * @return $this
      */
-    public function endSection()
+    public function endSection(): static
     {
         $section = $this->currentSection;
         if (null !== $section) {
@@ -149,10 +132,8 @@ class Process
 
     /**
      * Ends the open section and stops the total (once: later calls keep the first end).
-     *
-     * @return void
      */
-    public function close()
+    public function close(): static
     {
         $this->endSection();
 
@@ -160,6 +141,8 @@ class Process
             $this->end = microtime(true);
             $this->time = (\hrtime(true) - $this->startNs) / 1e9;
         }
+
+        return $this;
     }
 
     /**

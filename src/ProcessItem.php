@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * @author    Joffrey Demetz <joffrey.demetz@gmail.com>
  * @license   MIT License; <https://opensource.org/licenses/MIT>
@@ -8,47 +10,35 @@
 namespace JDZ\Utils;
 
 /**
- * A timed section of a Process, and the node of its tree.
+ * A timed section of a Process, and the node of its tree. Its properties are read only
+ * from outside.
  *
  * `start` and `end` are wall-clock timestamps (microtime); `time` is the duration in
- * seconds, measured on the monotonic clock (hrtime, 2.1.0), null until close().
+ * seconds, measured on the monotonic clock (hrtime), null until close().
  */
 class ProcessItem
 {
-    public string $name;
-    public ?ProcessItem $parent;
-    public float $start;
-    public ?float $end = null;
-    public ?float $time = null;
-    /** @var ProcessItem[] */
-    public array $children = [];
-    private int $startNs;
+    public private(set) ?ProcessItem $parent = null;
+    public private(set) float $start;
+    public private(set) ?float $end = null;
+    public private(set) ?float $time = null;
+    /** @var list<ProcessItem> */
+    public private(set) array $children = [];
+    private readonly int $startNs;
 
     /**
-     * Starts the item. A given parent is not told: use addChild() on it.
+     * Starts the item.
      */
-    public function __construct(string $name = 'ROOT', ?ProcessItem $parent = null)
+    public function __construct(public readonly string $name)
     {
-        $this->name = $name;
-        $this->parent = $parent;
         $this->start = microtime(true);
         $this->startNs = \hrtime(true);
     }
 
     /**
-     * Whether the item has this name (it searches nothing).
-     */
-    public function findByName(string $name): bool
-    {
-        return $this->name === $name;
-    }
-
-    /**
      * Adds a child and makes this item its parent.
-     *
-     * @return $this
      */
-    public function addChild(ProcessItem $child)
+    public function addChild(ProcessItem $child): static
     {
         $child->parent = $this;
         $this->children[] = $child;
@@ -57,10 +47,8 @@ class ProcessItem
 
     /**
      * Closes the children, then stops the item (once: later calls keep the first end).
-     *
-     * @return $this
      */
-    public function close()
+    public function close(): static
     {
         foreach ($this->children as $child) {
             $child->close();
@@ -78,17 +66,14 @@ class ProcessItem
      * Appends "name : time" to the list, then the children indented one level deeper
      * ("|- ", "|-- " …).
      *
-     * @param string[]  $list
-     * @return string[]
+     * @param list<string>  $list
+     * @return list<string>
      */
     public function export(array $list = [], int $level = 0): array
     {
-        $prefix = '';
-        if ($level > 0) {
-            $prefix .= '|' . \str_repeat('-', $level) . ' ';
-        }
+        $prefix = $level > 0 ? '|' . \str_repeat('-', $level) . ' ' : '';
 
-        $list[] = $prefix . $this->name . ' : ' . $this->formatTime();
+        $list[] = $prefix . $this->name . ' : ' . self::formatSeconds($this->time);
 
         foreach ($this->children as $child) {
             $list = $child->export($list, $level + 1);
@@ -97,49 +82,29 @@ class ProcessItem
         return $list;
     }
 
-    private function formatTime(): string
-    {
-        return self::formatSeconds($this->time);
-    }
-
     /**
-     * A duration as "M min S s MS ms " (the larger units only when non-zero), or
-     * "0ms". Shared with Process. Rounded to the millisecond before splitting, so
-     * 0.9996 s is "1 s 0 ms " (it printed "1000 ms "); no time yet is "0ms".
-     *
-     * The string ends with a space, "0ms" excepted: 3.0.0 writes "3 s 4 ms" / "0 ms".
-     * A negative, NAN or INF time is "0ms" (NAN and INF warned on PHP 8.5).
+     * A duration as "M min S s MS ms" (the larger units only when non-zero). Shared with
+     * Process. Rounded to the millisecond before splitting, so 0.9996 s is "1 s 0 ms".
+     * No time yet, a negative, NAN or INF time is "0 ms".
      */
     public static function formatSeconds(?float $seconds): string
     {
         $seconds ??= 0.0;
-        if (!\is_finite($seconds)) {
-            $seconds = 0.0;
+
+        $total = \is_finite($seconds) ? \max(0, (int) round($seconds * 1000)) : 0;
+        $minutes = intdiv($total, 60000);
+        $remaining = intdiv($total % 60000, 1000);
+
+        $time = ($total % 1000) . ' ms';
+
+        if ($total >= 1000) {
+            $time = $remaining . ' s ' . $time;
         }
-
-        $totalMs = (int) round($seconds * 1000);
-        $minutes = intdiv($totalMs, 60000);
-        $remainingSeconds = intdiv($totalMs % 60000, 1000);
-        $milliseconds = $totalMs % 1000;
-
-        $timeString = '';
 
         if ($minutes > 0) {
-            $timeString .= sprintf("%d min ", $minutes);
+            $time = $minutes . ' min ' . $time;
         }
 
-        if ($remainingSeconds > 0 || $minutes > 0) {
-            $timeString .= sprintf("%d s ", $remainingSeconds);
-        }
-
-        if ($milliseconds > 0 || ($minutes > 0 || $remainingSeconds > 0)) {
-            $timeString .= sprintf("%d ms ", $milliseconds);
-        }
-
-        if ('' === $timeString) {
-            $timeString = '0ms';
-        }
-
-        return $timeString;
+        return $time;
     }
 }

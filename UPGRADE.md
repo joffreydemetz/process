@@ -2,24 +2,41 @@
 
 ## From 2.x to 3.0.0
 
-3.0.0 requires **PHP 8.5**. Until you move, stay on `^2.1`: 2.1.0 runs on PHP 8.2 to 8.6 without a deprecation and keeps receiving fixes on the `2.1` branch.
+3.0.0 requires **PHP 8.5** and runs on 8.6. On PHP 8.2 to 8.4, stay on the 2.1 line (`^2.1`): it still gets fixes.
 
-### Requirements
+### The formatted times
 
-- PHP 8.5 or later.
+| 2.x | 3.0.0 |
+|---|---|
+| `'3 s 4 ms '` | `'3 s 4 ms'` |
+| `'0ms'` | `'0 ms'` |
 
-### Strict types
-
-Every file declares `strict_types=1`.
+This is what `getTime()`, `toArray()`, `export()` and `formatSeconds()` give. If your code compares or parses them,
+or glues text after the trailing space, adapt it.
 
 ### Removed
 
-- `Process::singleton()`: use `Process::create()` (the same shared instance).
+| 2.x | 3.0.0 |
+|---|---|
+| `Process::singleton()` | `Process::create()` |
+| `$item->findByName('x')` | `'x' === $item->name` |
+| `new ProcessItem('x', $parent)` | `$parent->addChild(new ProcessItem('x'))` |
+| `new ProcessItem()` | `new ProcessItem('ROOT')` |
 
-### Changed
+### `ProcessItem` is read only
 
-- Formatted times lose their trailing space and the zero gets one: `'3 s 4 ms'` (was `'3 s 4 ms '`), `'0 ms'` (was `'0ms'`). Compare or parse them with that shape.
-- The fluent methods return `static`.
+`name`, `parent`, `children`, `start`, `end` and `time` are still public to read. Writing one from outside is an
+`Error`: use `addChild()` and `close()`.
+
+### Return types
+
+`startSection()`, `startSubsection()`, `endSection()`, `endSubsection()`, `ProcessItem::addChild()` and both `close()`
+declare `: static`. An override must declare it too.
+
+### Also in 3.0.0
+
+- `declare(strict_types=1)` in every file. How your code calls the package does not change.
+- PHPUnit 13 for the package's own tests.
 
 ## From 1.x to 2.0.0
 

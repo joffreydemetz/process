@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * @author    Joffrey Demetz <joffrey.demetz@gmail.com>
  * @license   MIT License; <https://opensource.org/licenses/MIT>
@@ -13,20 +15,6 @@ use PHPUnit\Framework\TestCase;
 
 class ProcessItemTest extends TestCase
 {
-    public function testFindByNameReturnsTrue(): void
-    {
-        $item = new ProcessItem('TestItem');
-
-        $this->assertTrue($item->findByName('TestItem'));
-    }
-
-    public function testFindByNameReturnsFalse(): void
-    {
-        $item = new ProcessItem('TestItem');
-
-        $this->assertFalse($item->findByName('OtherItem'));
-    }
-
     public function testAddChildAddsChildAndSetsParent(): void
     {
         $parent = new ProcessItem('Parent');
@@ -207,28 +195,31 @@ class ProcessItemTest extends TestCase
     public static function times(): array
     {
         return [
-            'nothing measurable' => [0.0, '0ms'],
-            'under half a millisecond' => [0.0004, '0ms'],
-            'milliseconds' => [0.05, '50 ms '],
-            'a whole second' => [1.0, '1 s 0 ms '],
-            'seconds' => [2.5, '2 s 500 ms '],
-            'a whole minute' => [60.0, '1 min 0 s 0 ms '],
-            'minutes' => [125.5, '2 min 5 s 500 ms '],
+            'nothing measurable' => [0.0, '0 ms'],
+            'under half a millisecond' => [0.0004, '0 ms'],
+            'milliseconds' => [0.05, '50 ms'],
+            'a whole second' => [1.0, '1 s 0 ms'],
+            'seconds' => [2.5, '2 s 500 ms'],
+            'a whole minute' => [60.0, '1 min 0 s 0 ms'],
+            'minutes' => [125.5, '2 min 5 s 500 ms'],
             // rounded to the millisecond first: these printed "1000 ms "
-            'just under a second' => [0.9996, '1 s 0 ms '],
-            'just under a minute' => [59.9996, '1 min 0 s 0 ms '],
+            'just under a second' => [0.9996, '1 s 0 ms'],
+            'just under a minute' => [59.9996, '1 min 0 s 0 ms'],
             // an item not closed yet has no time (floor(null) was a deprecation)
-            'not closed' => [null, '0ms'],
+            'not closed' => [null, '0 ms'],
+            'negative' => [-3.5, '0 ms'],
         ];
     }
 
     #[DataProvider('times')]
-    public function testExportFormatsTheTime(?float $time, string $formatted): void
+    public function testATimeIsFormatted(?float $time, string $formatted): void
     {
-        $item = new ProcessItem('Step');
-        $item->time = $time;
+        $this->assertSame($formatted, ProcessItem::formatSeconds($time));
+    }
 
-        $this->assertSame(['Step : ' . $formatted], $item->export());
+    public function testExportWritesTheTimeOfAnItemStillOpen(): void
+    {
+        $this->assertSame(['Step : 0 ms'], new ProcessItem('Step')->export());
     }
 
     // 2.1.0
@@ -246,19 +237,36 @@ class ProcessItemTest extends TestCase
     public function testANonFiniteTimeIsZero(float $seconds): void
     {
         // PHP 8.5 warns when a NAN or INF float is cast to int
-        $this->assertSame('0ms', ProcessItem::formatSeconds($seconds));
+        $this->assertSame('0 ms', ProcessItem::formatSeconds($seconds));
     }
 
     public function testAWallClockStepDoesNotChangeTheDuration(): void
     {
         $item = new ProcessItem('Step');
         // the system clock steps back an hour (NTP) while the item runs
-        $item->start += 3600;
+        new \ReflectionProperty($item, 'start')->setValue($item, $item->start + 3600);
         self::sleepAtLeast(1000);
         $item->close();
 
         $this->assertGreaterThan(0, $item->time);
         $this->assertLessThan(0.5, $item->time);
+    }
+
+    // 3.0.0
+
+    public static function properties(): array
+    {
+        return [['name', 'x'], ['parent', null], ['start', 0.0], ['end', 0.0], ['time', 0.0], ['children', []]];
+    }
+
+    #[DataProvider('properties')]
+    public function testAPropertyIsReadOnlyFromOutside(string $property, mixed $value): void
+    {
+        $item = new ProcessItem('Step');
+
+        $this->expectException(\Error::class);
+        $this->expectExceptionMessage('modify');
+        $item->{$property} = $value;
     }
 
     /**

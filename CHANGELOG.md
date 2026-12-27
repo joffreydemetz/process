@@ -1,5 +1,27 @@
 # Changelog
 
+## 3.0.0 — 2026-12-27
+
+PHP >= 8.5, tested on 8.5 and 8.6. The 2.1 line stays open for fixes on PHP 8.2 to 8.4. How to move:
+[UPGRADE.md](UPGRADE.md).
+
+### Removed
+
+- `Process::singleton()`: use `Process::create()`, the same shared instance.
+- `ProcessItem::findByName()`, which searched nothing: compare `$item->name`.
+- The `$parent` argument of `ProcessItem` (the parent was never told) and its default name `ROOT`.
+
+### Changed
+
+- A formatted time has no trailing space, and a zero gets one before its unit: `3 s 4 ms`, `0 ms`.
+- The properties of `ProcessItem` are read only from outside.
+- Fluent methods return `static`; `Process::close()` is fluent, like `ProcessItem::close()`.
+- `declare(strict_types=1)` in every file.
+
+### Tests
+
+- PHPUnit 13.
+
 ## 2.1.0 — 2026-12-20
 
 PHP 8.2 to 8.6 compatibility; still `php >=8.2`. Read [UPGRADE.md](UPGRADE.md) for what 3.0.0 changes.

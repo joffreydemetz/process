@@ -4,7 +4,7 @@ A stopwatch for PHP runs: times named sections and nested subsections and lists 
 
 ## Requirements
 
-- PHP 8.2 or higher (tested on 8.2 to 8.6)
+- PHP 8.5 or higher (tested on 8.5 and 8.6); on PHP 8.2 to 8.4, use the 2.1 line (`^2.1`)
 
 ## Installation
 
@@ -33,12 +33,12 @@ $process->endSubsection();
 
 $process->endSection();
 
-echo $process->getTime(); // "3 s 4 ms " (timings vary)
+echo $process->getTime(); // "3 s 4 ms" (timings vary)
 
 print_r($process->toArray());
 ```
 
-`toArray()` returns one string per line (shown here without the trailing spaces):
+`toArray()` returns one string per line:
 
 ```text
 Total exec time : 3 s 4 ms
@@ -53,7 +53,7 @@ Main Process : 3 s 4 ms
 | Method | Does |
 |---|---|
 | `new Process()` | a timer; the total starts now |
-| `Process::create()` | the shared instance of the PHP process, created on the first call; it cannot be reset. `singleton()` is a deprecated alias (removed in 3.0.0) |
+| `Process::create()` | the shared instance of the PHP process, created on the first call; it cannot be reset |
 | `startSection(string $name)` | ends the open section, starts a new one |
 | `startSubsection(string $name, bool $endPrevious = true)` | `true`: ends the current subsection first (the new one is its sibling); `false`: nests the new one inside it. Throws a `\LogicException` when no section is open |
 | `endSubsection()` | ends the current subsection, back to its parent |
@@ -68,7 +68,7 @@ Durations are measured on the monotonic clock (`hrtime()`), so a system clock ch
 
 ## ProcessItem
 
-The node of the tree, one per section or subsection. Its properties are public:
+The node of the tree, one per section or subsection. Its properties can be read, not written, from outside:
 
 - `name`, `parent` (`?ProcessItem`), `children` (`ProcessItem[]`);
 - `start`, `end`: wall-clock timestamps (`microtime(true)`), `end` null until closed;
@@ -76,18 +76,17 @@ The node of the tree, one per section or subsection. Its properties are public:
 
 | Method | Does |
 |---|---|
-| `new ProcessItem(string $name = 'ROOT', ?ProcessItem $parent = null)` | starts the item; a given parent is not told (use `addChild()`) |
+| `new ProcessItem(string $name)` | starts the item |
 | `addChild(ProcessItem $child)` | adds a child and makes this item its parent |
 | `close()` | closes the children, then the item (once) |
 | `export(array $list = [], int $level = 0): string[]` | appends `name : time` and the children, indented |
-| `findByName(string $name): bool` | whether the item has this name |
 | `ProcessItem::formatSeconds(?float $seconds): string` | the formatter (below) |
 
 ## Time Format
 
 - Minutes only when there are some; seconds when there are some or minutes are shown; milliseconds when non-zero or a larger unit is shown.
-- Rounded to the millisecond first: 0.9996 s is `1 s 0 ms `.
-- The string ends with a space: `3 min 3 s 234 ms `, `2 s 150 ms `. A zero, an unclosed item (`null`), a negative, NAN or INF time is `0ms` (no space). 3.0.0 writes `3 s 4 ms` / `0 ms`: see [UPGRADE.md](UPGRADE.md).
+- Rounded to the millisecond first: 0.9996 s is `1 s 0 ms`.
+- Examples: `3 min 3 s 234 ms`, `2 s 150 ms`. A zero, an unclosed item (`null`), a negative, NAN or INF time is `0 ms`.
 
 ## Testing
 
@@ -98,7 +97,7 @@ composer test-coverage
 
 ## Changelog
 
-See [CHANGELOG.md](CHANGELOG.md).
+See [CHANGELOG.md](CHANGELOG.md). Coming from 2.x: read [UPGRADE.md](UPGRADE.md).
 
 ## License
 

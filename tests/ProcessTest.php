@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * @author    Joffrey Demetz <joffrey.demetz@gmail.com>
  * @license   MIT License; <https://opensource.org/licenses/MIT>
@@ -86,7 +88,7 @@ class ProcessTest extends TestCase
 
     public function testASubsectionNeedsASection(): void
     {
-        $this->expectException(\Exception::class);
+        $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('No section has been started.');
 
         (new Process())->startSubsection('A');
@@ -96,7 +98,7 @@ class ProcessTest extends TestCase
     {
         $process = (new Process())->startSection('Main')->endSection();
 
-        $this->expectException(\Exception::class);
+        $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('No section has been started.');
 
         $process->startSubsection('A');
@@ -110,24 +112,35 @@ class ProcessTest extends TestCase
         $first = $process->getTime();
         self::sleepAtLeast(2000);
 
-        $this->assertMatchesRegularExpression('/^\d+ ms $/', $first);
+        $this->assertMatchesRegularExpression('/^\d+ ms$/', $first);
         $this->assertSame($first, $process->getTime(), 'the end time is set once');
         $this->assertSame('Total exec time : ' . $first, $process->toArray()[0]);
     }
 
-    public function testCreateAndTheDeprecatedSingletonShareOneInstance(): void
+    public function testCreateGivesOneSharedInstance(): void
     {
         $this->assertSame(Process::create(), Process::create());
-        $this->assertSame(Process::create(), Process::singleton());
+        $this->assertNotSame(Process::create(), new Process());
     }
 
-    // 2.1.0
+    // 3.0.0
 
-    public function testASubsectionWithoutASectionIsALogicException(): void
+    public function testCloseIsFluent(): void
     {
-        $this->expectException(\LogicException::class);
+        $process = (new Process())->startSection('Main');
 
-        (new Process())->startSubsection('A');
+        $this->assertSame($process, $process->close());
+        $this->assertSame($process, $process->endSection()->endSubsection());
+    }
+
+    public function testATimeHasNoTrailingSpace(): void
+    {
+        $process = (new Process())->startSection('Main')->startSubsection('A');
+
+        $this->assertMatchesRegularExpression('/^\d+ ms$/', $process->getTime());
+        foreach (preg_grep('/ : /', $process->toArray()) ?: [] as $line) {
+            $this->assertStringEndsWith(' ms', $line);
+        }
     }
 
     /**
